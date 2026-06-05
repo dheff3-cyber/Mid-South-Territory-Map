@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 20px; font-family: Arial, sans-serif; background: #fff; }
+  h1 { font-size: 18px; color: #1a1a2e; margin: 0 0 4px; }
+  p.sub { font-size: 12px; color: #666; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<h1>Dale Carnegie Training — Mid-South Sales Territory</h1>
+<p class="sub">214 counties · Oklahoma · Arkansas · Missouri · Tennessee · Mississippi · Bowie County TX</p>
+<div id="bm"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+var territory = new Set([
+  '05001','05003','05005','05007','05009','05011','05013','05015','05017','05019',
+  '05021','05023','05025','05027','05029','05031','05033','05035','05037','05039',
+  '05041','05043','05045','05047','05049','05051','05053','05055','05057','05059',
+  '05061','05063','05065','05067','05069','05071','05073','05075','05077','05079',
+  '05081','05083','05085','05087','05089','05091','05093','05095','05097','05099',
+  '05101','05103','05105','05107','05109','05111','05113','05115','05117','05119',
+  '05121','05123','05125','05127','05129','05131','05133','05135','05137','05139',
+  '05141','05143','05145','05147','05149',
+  '28003','28009','28011','28013','28015','28017','28019','28025','28027','28033',
+  '28043','28057','28071','28081','28083','28087','28093','28095','28097','28103',
+  '28105','28107','28115','28117','28119','28133','28135','28137','28139','28141',
+  '28143','28145','28151','28155','28161',
+  '29009','29011','29043','29057','29059','29067','29069','29077','29091',
+  '29097','29105','29109','29119','29145','29153','29155','29167','29209','29213',
+  '29215','29217','29225','29229',
+  '40001','40003','40005','40011','40013','40015','40017','40019','40021','40023',
+  '40027','40029','40031','40033','40035','40037','40041','40047','40049','40051',
+  '40053','40061','40063','40067','40069','40071','40073','40077','40079','40081',
+  '40083','40085','40087','40089','40091','40093','40095','40097','40099','40101',
+  '40103','40105','40107','40109','40111','40113','40115','40117','40119','40121',
+  '40123','40125','40127','40131','40133','40135','40137','40141','40143','40145',
+  '40147','40151',
+  '47017','47023','47033','47039','47045','47047','47053','47069','47075','47077',
+  '47079','47095','47097','47113','47109','47131','47157','47167','47183',
+  '48037'
+]);
+
+var sixStates = new Set(['05','28','29','40','47','48']);
+var renderStates = new Set(['05','28','29','40','47','48','20','22','01','21']);
+
+var majorCities = [
+  {n:'Oklahoma City', lat:35.47, lon:-97.52},
+  {n:'Tulsa',         lat:36.15, lon:-95.99},
+  {n:'Little Rock',   lat:34.75, lon:-92.29},
+  {n:'Fort Smith',    lat:35.39, lon:-94.43},
+  {n:'Fayetteville',  lat:36.07, lon:-94.16, dy:-10},
+  {n:'Jonesboro',     lat:35.84, lon:-90.70},
+  {n:'Memphis',       lat:35.15, lon:-90.05},
+  {n:'Springfield',   lat:37.21, lon:-93.29},
+  {n:'Joplin',        lat:37.08, lon:-94.51, lft:true},
+  {n:'Greenville',    lat:33.41, lon:-91.06, lft:true},
+  {n:'Texarkana',     lat:33.43, lon:-94.05, dy:12},
+  {n:'Jackson TN',    lat:35.61, lon:-88.81}
+];
+
+var secCities = [
+  {n:'Norman',       lat:35.22, lon:-97.44, lft:true},
+  {n:'Lawton',       lat:34.60, lon:-98.39, lft:true},
+  {n:'Enid',         lat:36.39, lon:-97.88, lft:true},
+  {n:'Stillwater',   lat:36.12, lon:-97.06},
+  {n:'Muskogee',     lat:35.75, lon:-95.37},
+  {n:'Bartlesville', lat:36.75, lon:-95.98},
+  {n:'Bentonville',  lat:36.37, lon:-94.21, dy:-10},
+  {n:'Conway',       lat:35.09, lon:-92.44},
+  {n:'Pine Bluff',   lat:34.23, lon:-92.00},
+  {n:'Hot Springs',  lat:34.50, lon:-93.05, lft:true},
+  {n:'Tupelo',       lat:34.26, lon:-88.70},
+  {n:'Olive Branch', lat:34.96, lon:-89.83},
+  {n:'Oxford',       lat:34.37, lon:-89.52, lft:true},
+  {n:'Starkville',   lat:33.46, lon:-88.82}
+];
+
+var W=1100, H=680, PAD=44;
+var svg = d3.select('#bm').append('svg').attr('width',W).attr('height',H);
+svg.append('rect').attr('width',W).attr('height',H).attr('fill','#F8F7F4');
+
+d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json').then(function(us) {
+  var allC = topojson.feature(us, us.objects.counties);
+  var allS = topojson.feature(us, us.objects.states);
+
+  var tFeats = allC.features.filter(function(d) {
+    return territory.has(String(d.id).padStart(5,'0'));
+  });
+  var proj = d3.geoAlbers().fitExtent([[PAD,PAD],[W-PAD,H-72]], {type:'FeatureCollection',features:tFeats});
+  var path = d3.geoPath(proj);
+
+  var visC = allC.features.filter(function(d) {
+    return renderStates.has(String(d.id).padStart(5,'0').substring(0,2));
+  });
+  svg.selectAll('.co').data(visC).join('path').attr('d',path)
+    .attr('fill', function(d) {
+      var f=String(d.id).padStart(5,'0'), st=f.substring(0,2);
+      if(territory.has(f)) return '#185FA5';
+      if(sixStates.has(st)) return '#DEDBD4';
+      return '#F0EEE8';
+    })
+    .attr('stroke', function(d) {
+      return sixStates.has(String(d.id).padStart(5,'0').substring(0,2)) ? 'rgba(255,255,255,0.7)' : 'none';
+    })
+    .attr('stroke-width',0.5);
+
+  var visS = allS.features.filter(function(d) {
+    return renderStates.has(String(d.id).padStart(2,'0'));
+  });
+  svg.selectAll('.sb').data(visS).join('path').attr('d',path)
+    .attr('fill','none').attr('stroke','#444')
+    .attr('stroke-width', function(d) {
+      return sixStates.has(String(d.id).padStart(2,'0')) ? 2 : 0.8;
+    });
+
+  var sPos=[
+    {a:'OK',lon:-97.2,lat:35.5},{a:'AR',lon:-92.4,lat:34.8},
+    {a:'MO',lon:-93.5,lat:37.4},{a:'TN',lon:-89.4,lat:35.6},
+    {a:'MS',lon:-89.7,lat:33.8},{a:'TX',lon:-94.1,lat:33.5}
+  ];
+  sPos.forEach(function(s) {
+    var pt=proj([s.lon,s.lat]); if(!pt) return;
+    svg.append('text').attr('x',pt[0]).attr('y',pt[1]).attr('text-anchor','middle')
+      .attr('font-size','15px').attr('font-family','Arial').attr('font-weight','bold')
+      .attr('letter-spacing','2').attr('fill','rgba(0,0,0,0.15)').text(s.a);
+  });
+
+  var dotG=svg.append('g'), lblG=svg.append('g');
+
+  secCities.forEach(function(c) {
+    var pt=proj([c.lon,c.lat]); if(!pt) return;
+    var x=pt[0], y=pt[1], dy=c.dy||0;
+    dotG.append('circle').attr('cx',x).attr('cy',y).attr('r',4)
+      .attr('fill','#fff').attr('stroke','#378ADD').attr('stroke-width',1.5);
+    lblG.append('text')
+      .attr('x', c.lft ? x-7 : x+7).attr('y', y+4+dy)
+      .attr('text-anchor', c.lft?'end':'start')
+      .attr('font-size','10px').attr('font-family','Arial').attr('fill','#3a3a3a').text(c.n);
+  });
+
+  majorCities.forEach(function(c) {
+    var pt=proj([c.lon,c.lat]); if(!pt) return;
+    var x=pt[0], y=pt[1], dy=c.dy||0;
+    dotG.append('circle').attr('cx',x).attr('cy',y).attr('r',6)
+      .attr('fill','#fff').attr('stroke','#0C447C').attr('stroke-width',2);
+    lblG.append('text')
+      .attr('x', c.lft ? x-8 : x+8).attr('y', y+5+dy)
+      .attr('text-anchor', c.lft?'end':'start')
+      .attr('font-size','12px').attr('font-family','Arial').attr('font-weight','bold')
+      .attr('fill','#1a1a2e').text(c.n);
+  });
+
+  var leg=svg.append('g').attr('transform','translate('+PAD+','+(H-55)+')');
+  [['#185FA5',null,'Your territory (214 counties)'],['#DEDBD4','#aaa','Not in territory (same states)']].forEach(function(row,i) {
+    var x=i*280;
+    leg.append('rect').attr('x',x).attr('width',16).attr('height',16).attr('rx',2)
+      .attr('fill',row[0]).attr('stroke',row[1]||'none').attr('stroke-width',row[1]?0.5:0);
+    leg.append('text').attr('x',x+24).attr('y',13).attr('font-size','13px')
+      .attr('font-family','Arial').attr('fill',i===1?'#888':'#1a1a2e').text(row[2]);
+  });
+  var lx=620;
+  dotG.append('circle').attr('cx',lx+8).attr('cy',H-48).attr('r',6)
+    .attr('fill','#fff').attr('stroke','#0C447C').attr('stroke-width',2);
+  lblG.append('text').attr('x',lx+20).attr('y',H-44).attr('font-size','13px')
+    .attr('font-family','Arial').attr('fill','#1a1a2e').text('Major city');
+  dotG.append('circle').attr('cx',lx+130).attr('cy',H-48).attr('r',4)
+    .attr('fill','#fff').attr('stroke','#378ADD').attr('stroke-width',1.5);
+  lblG.append('text').attr('x',lx+142).attr('y',H-44).attr('font-size','13px')
+    .attr('font-family','Arial').attr('fill','#3a3a3a').text('Secondary city (25K+)');
+
+  svg.append('text').attr('x',W-PAD).attr('y',H-12).attr('text-anchor','end')
+    .attr('font-size','11px').attr('font-family','Arial').attr('fill','#aaa')
+    .text('Dale Carnegie Training · Mid-South Territory · 2026 · Bold lines = state borders');
+});
+</script>
+</body>
+</html>
